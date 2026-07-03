@@ -1,5 +1,5 @@
 ## Deploy module with the network created outside the module
-This is an example of how to deploy the arch-lustre module with network cloud infrastrucutre elements created outside the module and injected into the module.
+This is an example of how to deploy the terraform-oci-lustre module with network cloud infrastrucutre elements created outside the module and injected into the module.
   
 ### Using this example
 Update terraform.tfvars with the required information.

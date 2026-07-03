@@ -37,6 +37,7 @@ resource "oci_core_volume_attachment" "storage_tier_blockvolume_attach" {
       )
       user                = var.ssh_user
       private_key         = tls_private_key.ssh.private_key_pem
+      script_path         = local.remote_exec_script_path
       bastion_host        = oci_core_instance.bastion[0].public_ip
       bastion_port        = "22"
       bastion_user        = var.ssh_user
@@ -64,6 +65,7 @@ resource "null_resource" "notify_storage_server_nodes_block_attach_complete" {
       host                = element(oci_core_instance.storage_server.*.private_ip, count.index)
       user                = var.ssh_user
       private_key         = tls_private_key.ssh.private_key_pem
+      script_path         = local.remote_exec_script_path
       bastion_host        = oci_core_instance.bastion.*.public_ip[0]
       bastion_port        = "22"
       bastion_user        = var.ssh_user

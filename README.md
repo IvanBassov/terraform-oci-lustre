@@ -1,4 +1,4 @@
-# terraform-oci-arch-lustre
+# terraform-oci-lustre
 
 This Terraform template deploys [Lustre](http://lustre.org/) on [Oracle Cloud Infrastructure (OCI)](https://cloud.oracle.com/en_US/cloud-infrastructure) on Bare metal or VM compute shapes (Standard or DenseIO) using local NVMe SSDs (for scratch file system) or OCI Block Volume Storage (for persistent file system).  Bare metal compute shapes with two physical NICs (2x25Gbps or 2x50Gbps)  are recommended for file servers to get maximum IO throughput performance.   
 
@@ -14,7 +14,7 @@ For details of the architecture, see [_Deploy a scalable, distributed file syste
  
 ## Deploy Using Oracle Resource Manager
 
-1. Click [![Deploy to Oracle Cloud](https://oci-resourcemanager-plugin.plugins.oci.oraclecloud.com/latest/deploy-to-oracle-cloud.svg)](https://cloud.oracle.com/resourcemanager/stacks/create?region=home&zipUrl=https://github.com/oracle-devrel/terraform-oci-arch-lustre/releases/latest/download/terraform-oci-arch-lustre-stack-latest.zip)
+1. Click [![Deploy to Oracle Cloud](https://oci-resourcemanager-plugin.plugins.oci.oraclecloud.com/latest/deploy-to-oracle-cloud.svg)](https://cloud.oracle.com/resourcemanager/stacks/create?region=home&zipUrl=https://github.com/oracle-devrel/terraform-oci-lustre/releases/latest/download/terraform-oci-lustre-stack-latest.zip)
 
     If you aren't already signed in, when prompted, enter the tenancy and user credentials.
 
@@ -34,11 +34,15 @@ For details of the architecture, see [_Deploy a scalable, distributed file syste
 
 ## Deploy Using the Terraform CLI
 
+For a detailed first-time CLI workflow, including Terraform installation, OCI
+session authentication, local tfvars profiles, plan/apply, and recovery notes,
+see [Terraform Deployment Guide](docs/terraform-deployment.md).
+
 ### Clone the Repository
 Now, you'll want a local copy of this repo.  You can make that with the commands:
 
-    git clone https://github.com/oracle-devrel/terraform-oci-arch-lustre.git
-    cd terraform-oci-arch-lustre/
+    git clone https://github.com/oracle-devrel/terraform-oci-lustre.git
+    cd terraform-oci-lustre/
     ls
 
 ### Prerequisites
@@ -86,8 +90,8 @@ When you no longer need the deployment, you can run this command to destroy the 
 It's possible to utilize this repository as remote module, providing the necessary inputs:
 
 ```
-module "terraform-oci-arch-lustre" {
-  source                        = "github.com/oracle-devrel/terraform-oci-arch-lustre"
+module "terraform-oci-lustre" {
+  source                        = "github.com/oracle-devrel/terraform-oci-lustre"
   tenancy_ocid                  = "<tenancy_ocid>"
   user_ocid                     = "<user_ocid>"
   fingerprint                   = "<finger_print>"

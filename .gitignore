@@ -5,15 +5,18 @@
 
 # Local .terraform directories
 **/.terraform/*
+.terraform/
 
 # .tfstate files
 *.tfstate
 *.tfstate.*
+terraform.tfstate
+terraform.tfstate.*
 *.zip*
 *.tfvars
 
-# terraform lock file
-**/.terraform.lock.hcl
+# Local deployment inputs, plans, generated keys, and cached access details
+local/
 
 # Icon must end with two \r
 Icon

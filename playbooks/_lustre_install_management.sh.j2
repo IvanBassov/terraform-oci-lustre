@@ -2,36 +2,84 @@
 set -x
 
 
-# baseurl=https://downloads.whamcloud.com/public/lustre/latest-release/el7/server/
-
-# baseurl=https://downloads.whamcloud.com/public/lustre/latest-release/el7/client/
-
 function install_lustre {
 
 lustre_version=$1
+lustre_kernel="5.14.0-427.31.1_lustre.el9.x86_64"
 
 
 cat > /etc/yum.repos.d/lustre.repo << EOF
-[hpddLustreserver]
-name=CentOS- - Lustre
-baseurl=https://downloads.whamcloud.com/public/lustre/lustre-${lustre_version}/el7/server/
+[wc_lustre_server_el94]
+name=Whamcloud Lustre Server
+baseurl=https://downloads.whamcloud.com/public/lustre/lustre-${lustre_version}/el9.4/server/
 gpgcheck=0
+enabled=1
 
-[e2fsprogs]
-name=CentOS- - Ldiskfs
-baseurl=https://downloads.whamcloud.com/public/e2fsprogs/latest/el7/
+[wc_e2fsprogs_el9]
+name=Whamcloud Ldiskfs e2fsprogs
+baseurl=https://downloads.whamcloud.com/public/e2fsprogs/latest/el9/
 gpgcheck=0
+enabled=1
 
-[hpddLustreclient]
-name=CentOS- - Lustre
-baseurl=https://downloads.whamcloud.com/public/lustre/lustre-${lustre_version}/el7/client/
+[wc_lustre_client_el94]
+name=Whamcloud Lustre Client
+baseurl=https://downloads.whamcloud.com/public/lustre/lustre-${lustre_version}/el9.4/client/
 gpgcheck=0
+enabled=1
+
+[ol9_baseos_latest]
+name=Oracle Linux 9 BaseOS Latest
+baseurl=https://yum.oracle.com/repo/OracleLinux/OL9/baseos/latest/x86_64/
+gpgcheck=0
+enabled=1
+
+[ol9_appstream]
+name=Oracle Linux 9 AppStream
+baseurl=https://yum.oracle.com/repo/OracleLinux/OL9/appstream/x86_64/
+gpgcheck=0
+enabled=1
 EOF
 
-sudo yum install lustre-tests -y
+sudo dnf clean all || true
+
+packages=(
+  kernel
+  kernel-core
+  kernel-modules
+  kernel-modules-core
+  kernel-modules-extra
+  kmod-lustre
+  kmod-lustre-osd-ldiskfs
+  lustre
+  lustre-osd-ldiskfs-mount
+)
+
+if command -v dnf >/dev/null 2>&1; then
+  sudo dnf -y install "${packages[@]}"
+else
+  sudo yum install -y "${packages[@]}"
+fi
 if [ $? -ne 0 ]; then
   echo "yum install of lustre binaries failed"
   exit 1
+fi
+
+if command -v rpm-ostree >/dev/null 2>&1 && rpm-ostree status >/dev/null 2>&1; then
+  echo "rpm-ostree image mode detected; package layering controls the next boot deployment"
+elif command -v grubby >/dev/null 2>&1; then
+  sudo grubby --set-default "/boot/vmlinuz-${lustre_kernel}"
+  if [ $? -ne 0 ]; then
+    echo "failed to set default kernel to ${lustre_kernel}"
+    exit 1
+  fi
+else
+  grub_config="/boot/efi/EFI/redhat/grub.cfg"
+  os_with_lustre=`awk -F\' /^menuentry/{print\$2}  $grub_config  | egrep -v "Rescue|Unbreakable|rescue" | grep "${lustre_kernel}" | head -n 1 | gawk -F"'" ' { print $2 } ' `  ;  echo $os_with_lustre
+  if [ -z "$os_with_lustre" ]; then
+    echo "failed to find grub menu entry for ${lustre_kernel}"
+    exit 1
+  fi
+  grub2-set-default "$os_with_lustre"
 fi
 
 }
@@ -45,33 +93,12 @@ fi
 
 
 
-# use this, since this is minimum version to support clients with UEK kernel
-##install_lustre "2.13.0"
-# Use this for RHCK
-install_lustre "2.12.6"
+install_lustre "2.16.1"
 
 
 setenforce 0
 
 echo "options ksocklnd nscheds=10 sock_timeout=100 credits=2560 peer_credits=63 enable_irq_affinity=0"  >  /etc/modprobe.d/ksocklnd.conf
-
-# Update grub boot loader to use OS with lustre kernel changes after reboot.
-cat /etc/os-release | grep "^NAME=" | grep "CentOS"
-if [ $? -eq 0 ]; then
-  grub_config="/boot/efi/EFI/centos/grub.cfg"
-else
-  # For Oracle Linux
-  grub_config="/boot/efi/EFI/redhat/grub.cfg"
-fi
-#os_with_lustre=`awk -F\' /^menuentry/{print\$2}  $grub_config  | grep -v "Rescue" | grep "lustre.x86_64" | gawk -F"'" ' { print $2 } ' `  ;  echo $os_with_lustre
-os_with_lustre=`awk -F\' /^menuentry/{print\$2}  $grub_config  | egrep -v "Rescue|Unbreakable|rescue" | grep "lustre.x86_64" | head -n 1 | gawk -F"'" ' { print $2 } ' `  ;  echo $os_with_lustre
-
-# Add single quotes
-os_with_lustre_with_quote="'${os_with_lustre}'"  ;  echo $os_with_lustre_with_quote
-#grub2-set-default "${os_with_lustre_with_quote}"
-grub2-set-default "$os_with_lustre"
-
-
 
 touch /tmp/complete
 echo "complete.  rebooting now"

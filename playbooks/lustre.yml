@@ -9,9 +9,15 @@
         - '!any'
         - 'network'
   tasks:
-  - name: Disable SELinux
-    selinux:
-      state: disabled
+  - name: Disable SELinux in config
+    lineinfile:
+      path: /etc/selinux/config
+      regexp: '^SELINUX='
+      line: 'SELINUX=disabled'
+  - name: Disable SELinux until reboot
+    command: setenforce 0
+    failed_when: false
+    changed_when: false
   - name: stop firewalld
     service:
       name: firewalld
@@ -24,7 +30,7 @@
       src: _lustre_install_management.sh.j2
       dest: /home/opc/lustre_install_management.sh
   - name: execute lustre_install_management.sh
-    command: bash -c "chmod +x /home/opc/*.sh ; sudo /home/opc/lustre_install_management.sh"
+    command: bash /home/opc/lustre_install_management.sh
   - name: Reboot for kernel to be updated
     reboot:
       reboot_timeout: 3600
@@ -33,7 +39,7 @@
       src: _lustre_install_management_2.sh.j2
       dest: /home/opc/lustre_install_management_2.sh
   - name: execute lustre_install_management_2.sh
-    command: bash -c "chmod +x /home/opc/*.sh ; sudo /home/opc/lustre_install_management_2.sh"
+    command: bash /home/opc/lustre_install_management_2.sh
 
 
 - hosts: metadata
@@ -45,9 +51,15 @@
         - '!any'
         - 'network'
   tasks:
-  - name: Disable SELinux
-    selinux:
-      state: disabled
+  - name: Disable SELinux in config
+    lineinfile:
+      path: /etc/selinux/config
+      regexp: '^SELINUX='
+      line: 'SELINUX=disabled'
+  - name: Disable SELinux until reboot
+    command: setenforce 0
+    failed_when: false
+    changed_when: false
   - name: stop firewalld
     service:
       name: firewalld
@@ -60,7 +72,7 @@
       src: _lustre_install_metadata.sh.j2
       dest: /home/opc/lustre_install_metadata.sh
   - name: execute lustre_install_metadata.sh
-    command: bash -c "chmod +x /home/opc/*.sh ; sudo /home/opc/lustre_install_metadata.sh"
+    command: bash /home/opc/lustre_install_metadata.sh
   - name: Reboot for kernel to be updated
     reboot:
       reboot_timeout: 3600
@@ -69,7 +81,7 @@
       src: _lustre_install_metadata_2.sh.j2
       dest: /home/opc/lustre_install_metadata_2.sh
   - name: execute lustre_install_metadata_2.sh
-    command: bash -c "chmod +x /home/opc/*.sh ; sudo /home/opc/lustre_install_metadata_2.sh"
+    command: bash /home/opc/lustre_install_metadata_2.sh
 
 - hosts: storage
   become: true
@@ -80,9 +92,15 @@
         - '!any'
         - 'network'
   tasks:
-  - name: Disable SELinux
-    selinux:
-      state: disabled
+  - name: Disable SELinux in config
+    lineinfile:
+      path: /etc/selinux/config
+      regexp: '^SELINUX='
+      line: 'SELINUX=disabled'
+  - name: Disable SELinux until reboot
+    command: setenforce 0
+    failed_when: false
+    changed_when: false
   - name: stop firewalld
     service:
       name: firewalld
@@ -95,7 +113,7 @@
       src: _lustre_install_storage.sh.j2
       dest: /home/opc/lustre_install_storage.sh
   - name: execute lustre_install_storage.sh
-    command: bash -c "chmod +x /home/opc/*.sh ; sudo /home/opc/lustre_install_storage.sh"
+    command: bash /home/opc/lustre_install_storage.sh
   - name: Reboot for kernel to be updated
     reboot:
       reboot_timeout: 3600
@@ -104,7 +122,7 @@
       src: _lustre_install_storage_2.sh.j2
       dest: /home/opc/lustre_install_storage_2.sh
   - name: execute lustre_install_storage_2.sh
-    command: bash -c "chmod +x /home/opc/*.sh ; sudo /home/opc/lustre_install_storage_2.sh"
+    command: bash /home/opc/lustre_install_storage_2.sh
 
 - hosts: compute
   become: true
@@ -115,9 +133,15 @@
         - '!any'
         - 'network'
   tasks:
-  - name: Disable SELinux
-    selinux:
-      state: disabled
+  - name: Disable SELinux in config
+    lineinfile:
+      path: /etc/selinux/config
+      regexp: '^SELINUX='
+      line: 'SELINUX=disabled'
+  - name: Disable SELinux until reboot
+    command: setenforce 0
+    failed_when: false
+    changed_when: false
   - name: stop firewalld
     service:
       name: firewalld
@@ -130,7 +154,7 @@
       src: _lustre_install_client.sh.j2
       dest: /home/opc/lustre_install_client.sh
   - name: execute lustre_install_client.sh
-    command: bash -c "chmod +x /home/opc/*.sh ; sudo /home/opc/lustre_install_client.sh"
+    command: bash /home/opc/lustre_install_client.sh
   - name: Reboot for kernel to be updated
     reboot:
       reboot_timeout: 3600
@@ -139,7 +163,7 @@
       src: _lustre_install_client_2.sh.j2
       dest: /home/opc/lustre_install_client_2.sh
   - name: execute lustre_install_client_2.sh
-    command: bash -c "chmod +x /home/opc/*.sh ; sudo /home/opc/lustre_install_client_2.sh"
+    command: bash /home/opc/lustre_install_client_2.sh
 
 # for UEK support - requires rpms to be created first manually
 #  - name: create lustre_install_client_OL_UEK.sh file
@@ -148,4 +172,3 @@
 #      dest: /home/opc/lustre_install_client_OL_UEK.sh
 #  - name: execute lustre_install_client_OL_UEK.sh
 #    command: bash -c "chmod +x /home/opc/*.sh ; sudo /home/opc/lustre_install_client_OL_UEK.sh"
-

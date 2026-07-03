@@ -1,0 +1,54 @@
+# Example profile: 4 Lustre VMs with separate MGS, MDS, and OSS nodes.
+#
+# Copy this file to local/ and replace the placeholder values before running
+# Terraform. Keep real tenancy, compartment, image, and network identifiers in
+# local/ because that directory is ignored by git.
+#
+# Topology:
+#   VM1: MGS, 1 MGT volume
+#   VM2: MDS, 1 MDT volume
+#   VM3: OSS, 1 OST volume
+#   VM4: OSS, 1 OST volume
+
+# OCI authentication using a local OCI CLI session-token profile.
+# Refresh it with, for example:
+#   oci session authenticate --region us-ashburn-1 --profile-name DEFAULT
+oci_auth                = "SecurityToken"
+oci_config_file_profile = "DEFAULT"
+tenancy_ocid            = "<tenancy_ocid>"
+
+# Deployment placement.
+region           = "us-ashburn-1"
+compartment_ocid = "<compartment_ocid>"
+ad_name          = "<availability_domain_name>"
+
+# Create an isolated VCN by default. To deploy into an existing VCN, change
+# use_existing_vcn to true and set vcn_id, bastion_subnet_id,
+# storage_subnet_id, and fs_subnet_id.
+use_existing_vcn = false
+vpc_cidr         = "10.0.0.0/16"
+
+# 4 Lustre server VMs plus the default bastion VM.
+management_server_node_count = 1
+management_server_disk_count = 1
+
+metadata_server_node_count = 1
+metadata_server_disk_count = 1
+
+storage_server_node_count = 2
+storage_tier_1_disk_count = 1
+
+client_node_count = 0
+
+# Use latest image discovery by default. To pin an exact platform image or use a
+# custom image, replace both values with the desired image OCID in your local
+# tfvars file.
+instance_os      = "Oracle Linux"
+linux_os_version = "9"
+
+custom_server_image_ocid = "replaceMe"
+custom_client_image_ocid = "replaceMe"
+
+# Keep this disabled when validating Terraform, networking, SSH, and base
+# Ansible only. Enable it only with a compatible Lustre image/package stack.
+run_lustre_install = false

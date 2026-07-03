@@ -14,6 +14,8 @@ groupings:
     - tenancy_ocid
     - compartment_ocid
     - region
+    - oci_auth
+    - oci_config_file_profile
     - fingerprint
     - user_ocid
     - private_key_path
@@ -37,6 +39,15 @@ groupings:
     variables:
     - ad_name
     - show_advanced
+
+  - title: "Image and Access Optional Configuration"
+    visible:
+        and:
+          - show_advanced
+    variables:
+    - ssh_public_key
+    - custom_server_image_ocid
+    - custom_client_image_ocid
 
   - title: "Networking Optional Configuration"
     visible: 
@@ -153,6 +164,26 @@ variables:
     visible: true
     default: false
 
+  oci_auth:
+    title: "OCI Authentication Mode"
+    description: "OCI provider authentication mode."
+    type: enum
+    enum:
+    - ApiKey
+    - SecurityToken
+    - InstancePrincipal
+    default: ApiKey
+    required: false
+    visible: false
+
+  oci_config_file_profile:
+    title: "OCI Config File Profile"
+    description: "OCI config profile to use for profile-based authentication."
+    type: string
+    default: ""
+    required: false
+    visible: false
+
   ad_name:
     title: "Availability Domain"
     description: "Availability Domain where filesystem is deployed."
@@ -160,6 +191,29 @@ variables:
     dependsOn:
       compartmentId: ${compartment_ocid}
     required: true
+
+  ssh_public_key:
+    title: "SSH Public Key"
+    description: "Optional public key to add to all compute instances, in addition to the generated cluster key."
+    type: string
+    default: ""
+    required: false
+
+  custom_server_image_ocid:
+    title: "Lustre Server Nodes Image OCID"
+    description: "Optional custom image OCID for management, metadata, and storage server nodes. Leave empty to use the selected Marketplace or latest OS image."
+    type: oci:core:image:id
+    dependsOn:
+      compartmentId: ${compartment_ocid}
+    required: false
+
+  custom_client_image_ocid:
+    title: "Lustre Client and Bastion Image OCID"
+    description: "Optional custom image OCID for bastion and client nodes. Leave empty to use the selected Marketplace or latest OS image."
+    type: oci:core:image:id
+    dependsOn:
+      compartmentId: ${compartment_ocid}
+    required: false
 
   bastion_shape:
     title: "Bastion Compute Shape"

@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Override these environment variables to match your OCI CLI session.
+PROFILE="${OCI_SESSION_PROFILE:-DEFAULT}"
+REGION="${OCI_REGION:-us-ashburn-1}"
+TENANCY_NAME="${OCI_TENANCY_NAME:-}"
+
+# Confirm the session context before validation. A valid token for the wrong
+# profile/region is still the wrong session for this Terraform run.
+DISPLAY_TENANCY_NAME="${TENANCY_NAME:-<unset>}"
+
+cat <<EOF
+Terraform will use OCI session parameters:
+  region:       $REGION
+  profile-name: $PROFILE
+  tenancy-name: $DISPLAY_TENANCY_NAME
+EOF
+
+if [[ ! -r /dev/tty ]]; then
+  echo "No TTY available for OCI session confirmation." >&2
+  exit 1
+fi
+
+printf "Proceed with these OCI session parameters? [y/N] " > /dev/tty
+IFS= read -r answer < /dev/tty
+if [[ ! "$answer" =~ ^([yY][eE][sS]|[yY])$ ]]; then
+  echo "Aborted Terraform run." >&2
+  exit 1
+fi
+
+# Local validation checks the token expiry without making an OCI API call.
+# If the profile is missing or expired, authenticate opens the OCI login flow.
+if ! oci session validate --region "$REGION" --profile "$PROFILE" --local; then
+  auth_args=(--region "$REGION" --profile-name "$PROFILE")
+  if [[ -n "$TENANCY_NAME" ]]; then
+    auth_args+=(--tenancy-name "$TENANCY_NAME")
+  fi
+  oci session authenticate "${auth_args[@]}"
+fi
+
+echo
+
+# Forward the original command exactly, so this wrapper works for any Terraform
+# subcommand: init, plan, apply, destroy, output, and so on.
+exec terraform "$@"

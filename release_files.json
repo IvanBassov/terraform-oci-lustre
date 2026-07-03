@@ -1,7 +1,7 @@
 [
   {
     "action": "create_zip",
-    "file_name": "terraform-oci-arch-lustre-stack-latest.zip",
+    "file_name": "terraform-oci-lustre-stack-latest.zip",
     "files": [
       {
         "src_pattern": "*.tf",
@@ -45,6 +45,6 @@
   },
   {
     "action": "upload_file",
-    "file_name": "terraform-oci-arch-lustre-stack-latest.zip"
+    "file_name": "terraform-oci-lustre-stack-latest.zip"
   }
 ]

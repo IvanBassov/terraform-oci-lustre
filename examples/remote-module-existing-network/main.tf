@@ -137,8 +137,8 @@ resource "oci_core_subnet" "my_priv_fs_subnet" {
   dns_label                  = "fs"
 }
 
-module "arch-lustre" {
-  #source            = "github.com/oracle-devrel/terraform-oci-arch-lustre"
+module "terraform-oci-lustre" {
+  #source            = "github.com/oracle-devrel/terraform-oci-lustre"
   source            = "../../"
   tenancy_ocid      = var.tenancy_ocid
   user_ocid         = var.user_ocid

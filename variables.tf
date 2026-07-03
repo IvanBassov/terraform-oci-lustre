@@ -1,10 +1,28 @@
 ## Copyright (c) 2022, Oracle and/or its affiliates. 
 ## All rights reserved. The Universal Permissive License (UPL), Version 1.0 as shown at http://oss.oracle.com/licenses/upl
 
-# Variables required by the OCI Provider only when running Terraform CLI with standard user based Authentication
-variable "user_ocid" {}
-variable "fingerprint" {}
-variable "private_key_path" {}
+# Variables required by the OCI Provider only when running Terraform CLI with
+# standard user based authentication. They are ignored when oci_auth is set to
+# SecurityToken or InstancePrincipal.
+variable "oci_auth" {
+  default = "ApiKey"
+}
+
+variable "oci_config_file_profile" {
+  default = ""
+}
+
+variable "user_ocid" {
+  default = ""
+}
+
+variable "fingerprint" {
+  default = ""
+}
+
+variable "private_key_path" {
+  default = ""
+}
 
 variable "release" {
   description = "Reference Architecture Release (OCI Architecture Center)"
@@ -17,6 +35,13 @@ variable "vpc_cidr" { default = "10.0.0.0/16" }
 Do not change fs_name value.
 */
 variable "fs_name" { default = "Lustre" }
+
+variable "run_lustre_install" {
+  description = "Run the Lustre package installation and filesystem configuration playbook."
+  type        = bool
+  default     = true
+}
+
 # Scratch or Persistent
 variable "fs_type" { default = "Persistent" }
 # Valid values:  Large Files, Small Files,  Mixed.  Select Mixed, if your workload generates a lot of Small files and Large files and you want to optimize filesystem cluster for both.  Small Files (Random IO),  Large Files (Sequential IO).
@@ -235,7 +260,7 @@ variable "mp_listing_resource_version" {
   default = "1.0"
 }
 variable "use_marketplace_image" {
-  default = true
+  default = false
 }
 
 variable "use_existing_vcn" {
@@ -262,6 +287,20 @@ variable "create_compute_nodes" {
   default = "false"
 }
 
+variable "ssh_public_key" {
+  description = "Optional public SSH key to authorize on all compute instances in addition to the generated cluster key."
+  default     = ""
+}
+
+variable "custom_server_image_ocid" {
+  description = "Optional custom image OCID for management, metadata, and storage server nodes. Leave as replaceMe to use the selected Marketplace or latest OS image."
+  default     = "replaceMe"
+}
+
+variable "custom_client_image_ocid" {
+  description = "Optional custom image OCID for bastion and client nodes. Leave as replaceMe to use the selected Marketplace or latest OS image."
+  default     = "replaceMe"
+}
 
 # OS Images  CentOS 7.x
 variable "instance_os" {
@@ -273,4 +312,3 @@ variable "linux_os_version" {
   description = "Operating system version for all Linux instances"
   default     = "7.9"
 }
-

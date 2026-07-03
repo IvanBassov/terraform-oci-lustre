@@ -25,9 +25,13 @@ compute
 [all:vars]
 ansible_connection=ssh
 ansible_user=opc
+ansible_ssh_private_key_file=/home/opc/id_rsa
+ansible_ssh_common_args='-o StrictHostKeyChecking=no -o UserKnownHostsFile=/home/opc/known_hosts'
+ansible_python_interpreter=/usr/bin/python3.9
 rdma_network=192.168.168.0
 rdma_netmask=255.255.252.0
 fs_name=${fs_name}
+run_lustre_install=${run_lustre_install}
 fs_type=${fs_type}
 vcn_domain_name=${vcn_domain_name}
 public_subnet=${public_subnet} 
@@ -46,4 +50,3 @@ storage_server_node_count=${storage_server_node_count}
 storage_tier_1_disk_perf_tier=${storage_tier_1_disk_perf_tier}
 stripe_size=${stripe_size}
 mount_point=${mount_point}
-

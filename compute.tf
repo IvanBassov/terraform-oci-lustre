@@ -7,13 +7,25 @@ resource "tls_private_key" "ssh" {
 
 
 locals {
-  bastion_subnet_id                   = var.use_existing_vcn ? var.bastion_subnet_id : element(concat(oci_core_subnet.public.*.id, [""]), 0)
-  bastion_image_id                    = (var.use_marketplace_image ? var.mp_listing_resource_id : lookup(data.oci_core_images.BastionImageOCID.images[0], "id"))
-  management_server_image_id          = (var.use_marketplace_image ? var.mp_listing_resource_id : lookup(data.oci_core_images.ManagementServerImageOCID.images[0], "id"))
-  persistent_metadata_server_image_id = (var.use_marketplace_image ? var.mp_listing_resource_id : lookup(data.oci_core_images.PersistentMetadataServerImageOCID.images[0], "id"))
-  persistent_storage_server_image_id  = (var.use_marketplace_image ? var.mp_listing_resource_id : lookup(data.oci_core_images.PersistentStorageServerImageOCID.images[0], "id"))
-  client_image_id                     = (var.use_marketplace_image ? var.mp_listing_resource_id : lookup(data.oci_core_images.ClientImageOCID.images[0], "id"))
-  client_subnet_id                    = var.use_existing_vcn ? var.fs_subnet_id : element(concat(oci_core_subnet.fs.*.id, [""]), 0)
+  bastion_subnet_id                              = var.use_existing_vcn ? var.bastion_subnet_id : element(concat(oci_core_subnet.public.*.id, [""]), 0)
+  custom_server_image_id                         = trimspace(var.custom_server_image_ocid)
+  custom_client_image_id                         = trimspace(var.custom_client_image_ocid)
+  use_custom_server_image                        = !contains(["", "replaceMe"], local.custom_server_image_id)
+  use_custom_client_image                        = !contains(["", "replaceMe"], local.custom_client_image_id)
+  discovered_bastion_image_id                    = try(data.oci_core_images.BastionImageOCID.images[0].id, "")
+  discovered_management_server_image_id          = try(data.oci_core_images.ManagementServerImageOCID.images[0].id, "")
+  discovered_persistent_metadata_server_image_id = try(data.oci_core_images.PersistentMetadataServerImageOCID.images[0].id, "")
+  discovered_persistent_storage_server_image_id  = try(data.oci_core_images.PersistentStorageServerImageOCID.images[0].id, "")
+  discovered_client_image_id                     = try(data.oci_core_images.ClientImageOCID.images[0].id, "")
+  bastion_image_id                               = var.use_marketplace_image ? var.mp_listing_resource_id : (local.use_custom_client_image ? local.custom_client_image_id : local.discovered_bastion_image_id)
+  management_server_image_id                     = var.use_marketplace_image ? var.mp_listing_resource_id : (local.use_custom_server_image ? local.custom_server_image_id : local.discovered_management_server_image_id)
+  persistent_metadata_server_image_id            = var.use_marketplace_image ? var.mp_listing_resource_id : (local.use_custom_server_image ? local.custom_server_image_id : local.discovered_persistent_metadata_server_image_id)
+  persistent_storage_server_image_id             = var.use_marketplace_image ? var.mp_listing_resource_id : (local.use_custom_server_image ? local.custom_server_image_id : local.discovered_persistent_storage_server_image_id)
+  client_image_id                                = var.use_marketplace_image ? var.mp_listing_resource_id : (local.use_custom_client_image ? local.custom_client_image_id : local.discovered_client_image_id)
+  client_subnet_id                               = var.use_existing_vcn ? var.fs_subnet_id : element(concat(oci_core_subnet.fs.*.id, [""]), 0)
+  provided_ssh_public_key                        = trimspace(var.ssh_public_key)
+  ssh_authorized_keys                            = join("\n", compact([local.provided_ssh_public_key, tls_private_key.ssh.public_key_openssh]))
+  remote_exec_script_path                        = "/tmp/terraform_%RAND%.sh"
 }
 
 data "template_file" "bastion_config" {
@@ -61,7 +73,7 @@ resource "oci_core_instance" "bastion" {
   display_name = "${var.bastion_hostname_prefix}${format("%01d", count.index + 1)}"
 
   metadata = {
-    ssh_authorized_keys = tls_private_key.ssh.public_key_openssh
+    ssh_authorized_keys = local.ssh_authorized_keys
     user_data           = base64encode(data.template_file.bastion_config.rendered)
   }
 
@@ -75,6 +87,10 @@ resource "oci_core_instance" "bastion" {
     is_management_disabled = true
   }
 
+  instance_options {
+    are_legacy_imds_endpoints_disabled = true
+  }
+
   create_vnic_details {
     subnet_id      = local.bastion_subnet_id
     hostname_label = "${var.bastion_hostname_prefix}${format("%01d", count.index + 1)}"
@@ -86,6 +102,109 @@ resource "oci_core_instance" "bastion" {
 
   defined_tags = { "${oci_identity_tag_namespace.ArchitectureCenterTagNamespace.name}.${oci_identity_tag.ArchitectureCenterTag.name}" = var.release }
 
+
+  provisioner "file" {
+    source      = "${path.module}/playbooks"
+    destination = "/home/opc/"
+    connection {
+      host        = self.public_ip
+      type        = "ssh"
+      user        = "opc"
+      private_key = tls_private_key.ssh.private_key_pem
+    }
+  }
+
+  provisioner "file" {
+    content = templatefile("${path.module}/inventory.tpl", {
+      bastion_name                                      = self.display_name,
+      bastion_ip                                        = self.private_ip,
+      storage                                           = zipmap(data.oci_core_instance.storage_server.*.display_name, data.oci_core_instance.storage_server.*.private_ip),
+      metadata                                          = zipmap(data.oci_core_instance.metadata_server.*.display_name, data.oci_core_instance.metadata_server.*.private_ip),
+      management                                        = zipmap(data.oci_core_instance.management_server.*.display_name, data.oci_core_instance.management_server.*.private_ip),
+      compute                                           = zipmap(data.oci_core_instance.client_node.*.display_name, data.oci_core_instance.client_node.*.private_ip),
+      fs_name                                           = var.fs_name,
+      run_lustre_install                                = var.run_lustre_install,
+      fs_type                                           = var.fs_type,
+      vcn_domain_name                                   = local.vcn_domain_name,
+      public_subnet                                     = data.oci_core_subnet.public_subnet.cidr_block,
+      private_storage_subnet_dns_label                  = data.oci_core_subnet.private_storage_subnet.dns_label,
+      private_fs_subnet_dns_label                       = data.oci_core_subnet.private_fs_subnet.dns_label,
+      filesystem_subnet_domain_name                     = local.filesystem_subnet_domain_name,
+      storage_subnet_domain_name                        = local.storage_subnet_domain_name,
+      management_server_filesystem_vnic_hostname_prefix = local.management_server_filesystem_vnic_hostname_prefix,
+      metadata_server_filesystem_vnic_hostname_prefix   = local.metadata_server_filesystem_vnic_hostname_prefix
+      derived_management_server_disk_count              = local.derived_management_server_disk_count,
+      derived_management_server_node_count              = local.derived_management_server_node_count,
+      storage_server_node_count                         = var.storage_server_node_count,
+      derived_metadata_server_disk_count                = local.derived_metadata_server_disk_count,
+      derived_metadata_server_node_count                = local.derived_metadata_server_node_count,
+      storage_tier_1_disk_perf_tier                     = var.storage_tier_1_disk_perf_tier,
+      stripe_size                                       = var.stripe_size,
+      mount_point                                       = var.mount_point,
+      storage_server_filesystem_vnic_hostname_prefix    = local.storage_server_filesystem_vnic_hostname_prefix,
+    })
+
+    destination = "/home/opc/playbooks/inventory"
+    connection {
+      host        = self.public_ip
+      type        = "ssh"
+      user        = "opc"
+      private_key = tls_private_key.ssh.private_key_pem
+    }
+  }
+
+
+  provisioner "file" {
+    content     = tls_private_key.ssh.private_key_pem
+    destination = "/home/opc/cluster.key"
+    connection {
+      host        = self.public_ip
+      type        = "ssh"
+      user        = "opc"
+      private_key = tls_private_key.ssh.private_key_pem
+    }
+  }
+
+  provisioner "file" {
+    content     = tls_private_key.ssh.private_key_pem
+    destination = "/home/opc/id_rsa"
+    connection {
+      host        = self.public_ip
+      type        = "ssh"
+      user        = "opc"
+      private_key = tls_private_key.ssh.private_key_pem
+    }
+  }
+
+  provisioner "file" {
+    content     = join("\n", data.oci_core_instance.storage_server.*.private_ip)
+    destination = "/tmp/hosts"
+    connection {
+      host        = self.public_ip
+      type        = "ssh"
+      user        = "opc"
+      private_key = tls_private_key.ssh.private_key_pem
+    }
+  }
+
+
+  provisioner "file" {
+    source      = "${path.module}/configure.sh"
+    destination = "/tmp/configure.sh"
+    connection {
+      host        = self.public_ip
+      type        = "ssh"
+      user        = "opc"
+      private_key = tls_private_key.ssh.private_key_pem
+    }
+  }
+
+
+}
+
+resource "null_resource" "run_configure_sh" {
+  depends_on = [oci_core_instance.bastion, null_resource.notify_management_server_nodes_block_attach_complete, null_resource.notify_metadata_server_nodes_block_attach_complete, null_resource.notify_storage_server_nodes_block_attach_complete]
+  count      = var.bastion_node_count
 
   provisioner "file" {
     source      = "${path.module}/playbooks"
@@ -107,6 +226,7 @@ resource "oci_core_instance" "bastion" {
       management                                        = zipmap(data.oci_core_instance.management_server.*.display_name, data.oci_core_instance.management_server.*.private_ip),
       compute                                           = zipmap(data.oci_core_instance.client_node.*.display_name, data.oci_core_instance.client_node.*.private_ip),
       fs_name                                           = var.fs_name,
+      run_lustre_install                                = var.run_lustre_install,
       fs_type                                           = var.fs_type,
       vcn_domain_name                                   = local.vcn_domain_name,
       public_subnet                                     = data.oci_core_subnet.public_subnet.cidr_block,
@@ -136,41 +256,6 @@ resource "oci_core_instance" "bastion" {
     }
   }
 
-
-  provisioner "file" {
-    content     = tls_private_key.ssh.private_key_pem
-    destination = "/home/opc/.ssh/cluster.key"
-    connection {
-      host        = oci_core_instance.bastion[0].public_ip
-      type        = "ssh"
-      user        = "opc"
-      private_key = tls_private_key.ssh.private_key_pem
-    }
-  }
-
-  provisioner "file" {
-    content     = tls_private_key.ssh.private_key_pem
-    destination = "/home/opc/.ssh/id_rsa"
-    connection {
-      host        = oci_core_instance.bastion[0].public_ip
-      type        = "ssh"
-      user        = "opc"
-      private_key = tls_private_key.ssh.private_key_pem
-    }
-  }
-
-  provisioner "file" {
-    content     = join("\n", data.oci_core_instance.storage_server.*.private_ip)
-    destination = "/tmp/hosts"
-    connection {
-      host        = oci_core_instance.bastion[0].public_ip
-      type        = "ssh"
-      user        = "opc"
-      private_key = tls_private_key.ssh.private_key_pem
-    }
-  }
-
-
   provisioner "file" {
     source      = "${path.module}/configure.sh"
     destination = "/tmp/configure.sh"
@@ -182,17 +267,20 @@ resource "oci_core_instance" "bastion" {
     }
   }
 
-
-}
-
-resource "null_resource" "run_configure_sh" {
-  depends_on = [oci_core_instance.bastion, null_resource.notify_management_server_nodes_block_attach_complete, null_resource.notify_metadata_server_nodes_block_attach_complete, null_resource.notify_storage_server_nodes_block_attach_complete]
-  count      = var.bastion_node_count
-
+  provisioner "file" {
+    content     = tls_private_key.ssh.private_key_pem
+    destination = "/home/opc/cluster.key"
+    connection {
+      host        = oci_core_instance.bastion[0].public_ip
+      type        = "ssh"
+      user        = "opc"
+      private_key = tls_private_key.ssh.private_key_pem
+    }
+  }
 
   provisioner "file" {
-    source      = "${path.module}/configure.sh"
-    destination = "/tmp/configure.sh"
+    content     = tls_private_key.ssh.private_key_pem
+    destination = "/home/opc/id_rsa"
     connection {
       host        = oci_core_instance.bastion[0].public_ip
       type        = "ssh"
@@ -203,17 +291,18 @@ resource "null_resource" "run_configure_sh" {
 
   provisioner "remote-exec" {
     inline = [
-      "chmod 600 /home/opc/.ssh/cluster.key",
-      "chmod 600 /home/opc/.ssh/id_rsa",
+      "chmod 600 /home/opc/cluster.key",
+      "chmod 600 /home/opc/id_rsa",
       "chmod a+x /tmp/configure.sh",
       "chmod a+x /tmp/*.sh",
-      "/tmp/configure.sh"
+      "bash /tmp/configure.sh"
     ]
     connection {
       host        = oci_core_instance.bastion[0].public_ip
       type        = "ssh"
       user        = "opc"
       private_key = tls_private_key.ssh.private_key_pem
+      script_path = local.remote_exec_script_path
     }
   }
 }
@@ -265,17 +354,16 @@ resource "oci_core_instance" "storage_server" {
     is_management_disabled = true
   }
 
+  instance_options {
+    are_legacy_imds_endpoints_disabled = true
+  }
+
   launch_options {
     network_type = "VFIO"
   }
 
   metadata = {
-    ssh_authorized_keys = join(
-      "\n",
-      [
-        tls_private_key.ssh.public_key_openssh
-      ]
-    )
+    ssh_authorized_keys = local.ssh_authorized_keys
     user_data = base64encode(join("\n", tolist([
       "#!/usr/bin/env bash",
       "set -x",
@@ -320,17 +408,16 @@ resource "oci_core_instance" "metadata_server" {
     is_management_disabled = true
   }
 
+  instance_options {
+    are_legacy_imds_endpoints_disabled = true
+  }
+
   launch_options {
     network_type = "VFIO"
   }
 
   metadata = {
-    ssh_authorized_keys = join(
-      "\n",
-      [
-        tls_private_key.ssh.public_key_openssh
-      ]
-    )
+    ssh_authorized_keys = local.ssh_authorized_keys
     user_data = base64encode(join("\n", tolist([
       "#!/usr/bin/env bash",
       "set -x",
@@ -375,18 +462,18 @@ resource "oci_core_instance" "management_server" {
   agent_config {
     is_management_disabled = true
   }
+
+  instance_options {
+    are_legacy_imds_endpoints_disabled = true
+  }
+
   # }
   #launch_options {
   #   network_type = "VFIO"
   # }
 
   metadata = {
-    ssh_authorized_keys = join(
-      "\n",
-      [
-        tls_private_key.ssh.public_key_openssh
-      ]
-    )
+    ssh_authorized_keys = local.ssh_authorized_keys
     user_data = base64encode(join("\n", tolist([
       "#!/usr/bin/env bash",
       "set -x",
@@ -432,17 +519,16 @@ resource "oci_core_instance" "client_node" {
     is_management_disabled = true
   }
 
+  instance_options {
+    are_legacy_imds_endpoints_disabled = true
+  }
+
   launch_options {
     network_type = "VFIO"
   }
 
   metadata = {
-    ssh_authorized_keys = join(
-      "\n",
-      [
-        tls_private_key.ssh.public_key_openssh
-      ]
-    )
+    ssh_authorized_keys = local.ssh_authorized_keys
     user_data = base64encode(join("\n", tolist([
       "#!/usr/bin/env bash",
       "set -x",
@@ -456,5 +542,3 @@ resource "oci_core_instance" "client_node" {
   }
 
 }
-
-

@@ -61,11 +61,9 @@ data "oci_core_images" "ManagementServerImageOCID" {
   operating_system_version = var.linux_os_version
   shape                    = var.management_server_shape
 
-  filter {
-    name   = "display_name"
-    values = ["^.*CentOS[^G]*$"]
-    regex  = true
-  }
+  state      = "AVAILABLE"
+  sort_by    = "TIMECREATED"
+  sort_order = "DESC"
 }
 
 data "oci_core_images" "PersistentMetadataServerImageOCID" {
@@ -74,11 +72,9 @@ data "oci_core_images" "PersistentMetadataServerImageOCID" {
   operating_system_version = var.linux_os_version
   shape                    = local.derived_metadata_server_shape
 
-  filter {
-    name   = "display_name"
-    values = ["^.*CentOS[^G]*$"]
-    regex  = true
-  }
+  state      = "AVAILABLE"
+  sort_by    = "TIMECREATED"
+  sort_order = "DESC"
 }
 
 data "oci_core_images" "PersistentStorageServerImageOCID" {
@@ -87,11 +83,9 @@ data "oci_core_images" "PersistentStorageServerImageOCID" {
   operating_system_version = var.linux_os_version
   shape                    = local.derived_storage_server_shape
 
-  filter {
-    name   = "display_name"
-    values = ["^.*CentOS[^G]*$"]
-    regex  = true
-  }
+  state      = "AVAILABLE"
+  sort_by    = "TIMECREATED"
+  sort_order = "DESC"
 }
 
 
@@ -101,11 +95,9 @@ data "oci_core_images" "ClientImageOCID" {
   operating_system_version = var.linux_os_version
   shape                    = var.client_node_shape
 
-  filter {
-    name   = "display_name"
-    values = ["^.*CentOS[^G]*$"]
-    regex  = true
-  }
+  state      = "AVAILABLE"
+  sort_by    = "TIMECREATED"
+  sort_order = "DESC"
 }
 
 data "oci_core_images" "BastionImageOCID" {
@@ -114,11 +106,9 @@ data "oci_core_images" "BastionImageOCID" {
   operating_system_version = var.linux_os_version
   shape                    = var.bastion_shape
 
-  filter {
-    name   = "display_name"
-    values = ["^.*CentOS[^G]*$"]
-    regex  = true
-  }
+  state      = "AVAILABLE"
+  sort_by    = "TIMECREATED"
+  sort_order = "DESC"
 }
 
 
